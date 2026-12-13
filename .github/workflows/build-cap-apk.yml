@@ -1,4 +1,4 @@
-name: Build index Capacitor APK
+name: Build Sohbetet APK
 
 on:
   push:
@@ -9,29 +9,56 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Decode 512x512 icon
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare web assets and config
         run: |
-          if [ -f "www/icon-512-base64.txt" ]; then
-            sed -n '2p' www/icon-512-base64.txt | base64 -d > www/icon-512.png || true
+          mkdir -p www
+          if [ ! -f "www/index.html" ]; then
+            if [ -f "index.html" ]; then
+              cp "index.html" "www/index.html"
+            else
+              echo "<!DOCTYPE html><html><body><h1>SohbetEt</h1></body></html>" > "www/index.html"
+            fi
           fi
-      - uses: actions/setup-node@v4
+          if [ ! -f "capacitor.config.json" ]; then
+            cat << 'EOF' > capacitor.config.json
+{
+  "appId": "com.fiko.sohbetet",
+  "appName": "SohbetEt",
+  "webDir": "www"
+}
+EOF
+          fi
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - uses: actions/setup-java@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           java-version: "17"
           distribution: "temurin"
-      - name: Install and sync Capacitor
+
+      - name: Install Capacitor and sync Android
         run: |
-          npm install
-          npx cap add android
-          npx cap sync android
+          npm install --no-save @capacitor/core@^6.0.0 @capacitor/android@^6.0.0 @capacitor/cli@^6.0.0
+          if [ ! -d "android" ]; then
+            ./node_modules/.bin/cap add android
+          fi
+          ./node_modules/.bin/cap sync android
+
       - name: Assemble Debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: index-cap-apk
+          name: sohbetet-cap-apk
           path: android/app/build/outputs/apk/debug/*.apk
